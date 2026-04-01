@@ -1,0 +1,116 @@
+// KYA "Single Point of Truth" Registry
+// - Stores HumanOwner KYC details, AgentPassport identity + policy, and VerificationLog audit trail.
+// - Fingerprint is a SHA-256 hex string (64 chars). Unique index enables fast lookups.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AgentStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum VerificationEventType {
+  API_HANDSHAKE
+  STK_PUSH_REQUEST
+}
+
+model HumanOwner {
+  id            String   @id @default(cuid())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // KYC / identity
+  fullName      String   @db.VarChar(200)
+  email         String   @unique @db.VarChar(320)
+  phoneE164     String?  @db.VarChar(32)
+  countryCode   String?  @db.VarChar(2)
+  governmentId  String?  @db.VarChar(64)
+  kycLevel      Int      @default(0)
+  kycVerifiedAt DateTime?
+
+  // Relations
+  agentPassports AgentPassport[]
+
+  @@index([email])
+}
+
+model AgentPassport {
+  id        String      @id @default(cuid())
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  ownerId String
+  owner   HumanOwner @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  // Identity
+  //
+  // fingerprint: generateAgentFingerprint(...) output (SHA-256 hex, 64 chars).
+  // Unique index is the primary lookup path for verification requests.
+  fingerprint String     @unique @db.VarChar(64)
+  status      AgentStatus @default(ACTIVE)
+
+  // Integrity / provenance
+  //
+  // versionHash: registry-controlled version identifier (e.g., SHA-256 of the allowed agent bundle manifest).
+  // codeHash/systemPromptHash: owner-provided or measured values used to derive fingerprints.
+  versionHash      String @db.VarChar(64)
+  codeHash         String @db.VarChar(64)
+  systemPromptHash String @db.VarChar(64)
+
+  // Verification keys (merchant-facing)
+  //
+  // Stored as JWK to support rotation and language-agnostic verification.
+  // Expected: EC P-256 public JWK.
+  publicKeyJwk Json
+
+  // Policy / limits
+  //
+  // Keep flexible for fast iteration; validated at API layer using Zod.
+  limits Json
+
+  // Relations
+  verificationLogs VerificationLog[]
+
+  @@index([fingerprint])
+  @@index([ownerId])
+  @@index([status])
+}
+
+model VerificationLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  agentPassportId String?
+  agentPassport   AgentPassport? @relation(fields: [agentPassportId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  // Redundant fingerprint snapshot for fast analytics even if the passport is deleted/rotated.
+  fingerprint String? @db.VarChar(64)
+
+  eventType VerificationEventType
+
+  // Replay/audit details
+  requestTimestamp DateTime
+  payloadHash      String   @db.VarChar(64)
+
+  // Outcome
+  isVerified   Boolean
+  trustScore   Int
+  failureReason String? @db.VarChar(200)
+
+  // Optional request metadata
+  requestIp    String? @db.VarChar(64)
+  userAgent    String? @db.VarChar(256)
+
+  @@index([fingerprint, createdAt])
+  @@index([agentPassportId, createdAt])
+  @@index([eventType, createdAt])
+}
+

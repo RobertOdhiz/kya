@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+:root {
+  /* Deep Cyber palette */
+  --kya-obsidian: #050505;
+  --kya-surface: #111111;
+  --kya-cobalt: #2d5bff;
+  --kya-cyan: #00f0ff;
+  --kya-crimson: #ff2a2a;
+
+  --background: var(--kya-obsidian);
+  --foreground: #e8e8e8;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Subtle grid glow backdrop for Deep Cyber */
+.kya-grid {
+  background-image: radial-gradient(circle at 1px 1px, #ffffff10 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+.kya-glass {
+  background: color-mix(in srgb, var(--kya-surface) 72%, transparent);
+  border: 1px solid #ffffff20;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.kya-ring-cobalt {
+  box-shadow:
+    0 0 0 1px #2d5bff55,
+    0 0 24px #2d5bff33;
+}
+
+.kya-ring-cyan {
+  box-shadow:
+    0 0 0 1px #00f0ff55,
+    0 0 24px #00f0ff22;
+}
